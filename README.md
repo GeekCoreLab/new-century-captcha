@@ -8,7 +8,7 @@
 <dependency>
     <groupId>com.biliwind</groupId>
     <artifactId>new-century-captcha</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -29,6 +29,7 @@ CaptchaChallenge challenge = captcha.issue(CaptchaIssueRequest.of("login", 14, 3
 CaptchaVerifyResult result = captcha.verify(CaptchaVerifyRequest.of(challenge.id(), proof, "login"));
 ```
 
-## 扩展自定义验证器
+## 自动发布
 
-实现 `com.biliwind.captcha.spi.CaptchaProvider` 并调用 `NewCenturyCaptcha.builder().register(myProvider)`（或通过 `META-INF/services/com.biliwind.captcha.spi.CaptchaProvider` 使用 `ServiceLoader` 自动发现）。
+- **GitHub Packages**：推送至 `main` 分支或发布 `v*` 标签时自动触发 `.github/workflows/publish-github-packages.yml`。
+- **Maven Central**：推送 `v*` 标签（如 `v0.1.0`）、发布 GitHub Release 或手动触发 `.github/workflows/publish-maven-central.yml` 自动签名并发布到 Sonatype Central Portal。
