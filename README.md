@@ -1,6 +1,23 @@
 # 新世纪验证码 (`new-century-captcha`)
 
-可插拔的纯 Java 21 人机验证核心库（零外部运行时依赖），通过 `CaptchaProvider` SPI 支持自由扩展多种人机验证实现，内置无状态 HMAC-SHA256 工作量证明（PoW）验证器 `PowCaptchaProvider`。
+可插拔的纯 Java 21 人机验证核心库（**零外部运行时依赖**），通过 `CaptchaProvider` 与 `CaptchaInterceptor` SPI 支持自由扩展多种验证器与生命周期节点自定义校验。
+
+## 内置验证器与核心能力
+
+| Provider ID | 实现类 | 特点 |
+| :--- | :--- | :--- |
+| `pow` | `PowCaptchaProvider` | 无状态 HMAC-SHA256 单题工作量证明（PoW） |
+| `batch-pow` | `BatchPowCaptchaProvider` | 批量子题 PoW（降低耗时方差、支持进度条与上下文绑定） |
+| `svg-math` | `SvgMathCaptchaProvider` | 纯 SVG 矢量算术验证码（零 AWT/字体依赖、AES-GCM 无状态令牌、最小耗时校验） |
+| `svg-slider` | `SvgSliderCaptchaProvider` | 纯 SVG 滑动拼图验证码（位置容差 + `TrajectoryAnalyzer` 行为轨迹分析） |
+| `svg-rotate` | `SvgRotateCaptchaProvider` | 纯 SVG 图形旋转对齐验证码（圆周角容差 + 可选轨迹分析） |
+| `turnstile` | `TurnstileCaptchaProvider` | Cloudflare Turnstile 适配器（基于 JDK 21 `HttpClient`，零依赖） |
+| `adaptive` | `AdaptiveCaptchaProvider` | 自适应风控组合验证器（按 `riskScore` 动态路由签发并自动识别校验） |
+
+此外还内置：
+- **通用无状态加解密底座**（`StatelessTokenCodec`）：HMAC-SHA256 签名 + AES-256-GCM 密文载荷 + 上下文指纹绑定（IP/UA/Session 防代打）。
+- **行为轨迹分析算法**（`TrajectoryAnalyzer`）：检测速度变异系数、Y 轴微抖动方差、机械等间隔采样、末端减速与回拉微调特征。
+- **生命周期节点自定义验证**（`CaptchaInterceptor` & `PrerequisiteCaptchaInterceptor`）：支持在 `beforeIssue` / `afterIssue` / `beforeVerify` / `afterVerify` 节点挂载自定义校验，例如**配置请求交互式验证码前必须先完成一次 PoW**。
 
 ## Maven 坐标
 
@@ -13,6 +30,8 @@
 ```
 
 ## 快速上手
+
+### 1. 基础 PoW 验证
 
 ```java
 PowCaptchaProvider pow = new PowCaptchaProvider(
@@ -27,6 +46,45 @@ NewCenturyCaptcha captcha = NewCenturyCaptcha.builder()
 
 CaptchaChallenge challenge = captcha.issue(CaptchaIssueRequest.of("login", 14, 300));
 CaptchaVerifyResult result = captcha.verify(CaptchaVerifyRequest.of(challenge.id(), proof, "login"));
+```
+
+### 2. 配置节点门禁：请求交互式验证码前必须先通过一次 PoW
+
+```java
+PowCaptchaProvider pow = new PowCaptchaProvider(PowConfig.builder(secret).build(), replayGuard);
+SvgSliderCaptchaProvider slider = new SvgSliderCaptchaProvider(SvgSliderConfig.builder(secret).build(), replayGuard);
+
+NewCenturyCaptcha captcha = NewCenturyCaptcha.builder()
+        .register(pow)
+        .register(slider)
+        // 签发 svg-slider 前必须先完成一次难度 12 的 PoW（也可使用 requireBeforeIssueWhen 按风控条件触发）
+        .requireBeforeIssue(SvgSliderCaptchaProvider.PROVIDER_ID, PowCaptchaProvider.PROVIDER_ID, 12, 120)
+        .build();
+
+// 1) 未携带前置 PoW 证明时，tryIssue 返回 allowed=false 并附带 requiredChallenge（前置 PoW 挑战）
+CaptchaIssueResult step1 = captcha.tryIssue(SvgSliderCaptchaProvider.PROVIDER_ID, CaptchaIssueRequest.of("login", 2, 180));
+CaptchaChallenge requiredPow = step1.requiredChallenge();
+
+// 2) 客户端解出 requiredPow 后，通过 attributes 提交 gateChallengeId 与 gateResponse 换取新的滑块验证码
+CaptchaIssueResult step2 = captcha.tryIssue(
+        SvgSliderCaptchaProvider.PROVIDER_ID,
+        new CaptchaIssueRequest("login", 2, 180, null, Map.of(
+                CaptchaContextKeys.GATE_CHALLENGE_ID, requiredPow.id(),
+                CaptchaContextKeys.GATE_RESPONSE, powProof)));
+CaptchaChallenge sliderChallenge = step2.challenge();
+```
+
+### 3. 自适应风控策略
+
+```java
+AdaptiveCaptchaProvider adaptive = AdaptiveCaptchaProvider.builder()
+        .register(batchPow)
+        .register(slider)
+        .register(rotate)
+        .whenRiskAtMost(30, BatchPowCaptchaProvider.PROVIDER_ID)
+        .whenRiskAtMost(70, SvgSliderCaptchaProvider.PROVIDER_ID)
+        .fallbackProvider(SvgRotateCaptchaProvider.PROVIDER_ID)
+        .build();
 ```
 
 ## 自动发布
