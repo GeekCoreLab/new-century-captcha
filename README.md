@@ -6,7 +6,7 @@
 
 ```xml
 <dependency>
-    <groupId>com.biliwind</groupId>
+    <groupId>org.geekcorelab</groupId>
     <artifactId>new-century-captcha</artifactId>
     <version>0.1.0</version>
 </dependency>
