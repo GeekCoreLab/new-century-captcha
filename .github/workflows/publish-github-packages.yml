@@ -39,14 +39,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+          mvn -B org.codehaus.mojo:versions-maven-plugin:2.26.0:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
 
       - name: Keep branch builds on snapshot coordinates
         if: startsWith(github.ref, 'refs/heads/')
         run: |
-          VERSION=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)
+          VERSION=$(mvn -q org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -Dexpression=project.version -DforceStdout)
           if [[ "$VERSION" != *-SNAPSHOT ]]; then
-            mvn -B versions:set -DnewVersion="${VERSION}-SNAPSHOT" -DgenerateBackupPoms=false
+            mvn -B org.codehaus.mojo:versions-maven-plugin:2.26.0:set -DnewVersion="${VERSION}-SNAPSHOT" -DgenerateBackupPoms=false
           fi
 
       - name: Test & Deploy to GitHub Packages

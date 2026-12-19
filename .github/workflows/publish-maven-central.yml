@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+          mvn -B org.codehaus.mojo:versions-maven-plugin:2.26.0:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
 
       - name: Test, Sign & Publish to Maven Central
         env:
