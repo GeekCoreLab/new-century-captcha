@@ -6,7 +6,7 @@
 
     <groupId>org.geekcorelab</groupId>
     <artifactId>new-century-captcha</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0</version>
     <packaging>jar</packaging>
 
     <name>New Century Captcha (新世纪验证码)</name>
@@ -140,6 +140,7 @@
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>published</waitUntil>
+                            <waitMaxTime>5400</waitMaxTime>
                         </configuration>
                     </plugin>
                 </plugins>

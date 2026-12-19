@@ -29,7 +29,7 @@
 <dependency>
     <groupId>org.geekcorelab</groupId>
     <artifactId>new-century-captcha</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -128,4 +128,4 @@ AdaptiveCaptchaProvider adaptive = AdaptiveCaptchaProvider.builder()
 ## 自动发布
 
 - **GitHub Packages**：推送至 `main` 分支或发布 `v*` 标签时自动触发 `.github/workflows/publish-github-packages.yml`。
-- **Maven Central**：推送 `v*` 标签（如 `v0.1.0`）、发布 GitHub Release 或手动触发 `.github/workflows/publish-maven-central.yml` 自动签名并发布到 Sonatype Central Portal。
+- **Maven Central**：推送 `v*` 标签（如 `v0.2.0`）、发布 GitHub Release 或手动触发 `.github/workflows/publish-maven-central.yml` 自动签名并发布到 Sonatype Central Portal。

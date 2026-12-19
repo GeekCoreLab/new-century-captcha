@@ -41,6 +41,14 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
 
+      - name: Keep branch builds on snapshot coordinates
+        if: startsWith(github.ref, 'refs/heads/')
+        run: |
+          VERSION=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [[ "$VERSION" != *-SNAPSHOT ]]; then
+            mvn -B versions:set -DnewVersion="${VERSION}-SNAPSHOT" -DgenerateBackupPoms=false
+          fi
+
       - name: Test & Deploy to GitHub Packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
