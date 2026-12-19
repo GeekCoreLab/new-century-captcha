@@ -33,6 +33,18 @@
 </dependency>
 ```
 
+## 在浏览器中测试
+
+[Quarkus 验证实验室](examples/quarkus/README.md) 支持 8 种模式，可调整难度、有效期、风险分和程序放行策略，提交后查看服务端判定。使用 JDK 21 和 Maven 3.9，在仓库根目录运行以下命令。
+
+```sh
+cd examples/quarkus
+mvn clean verify
+java -jar target/quarkus-app/quarkus-run.jar
+```
+
+打开 [http://127.0.0.1:8097/](http://127.0.0.1:8097/)。示例允许网页控制测试策略，仅供本机调试。
+
 ## 快速上手
 
 ### 1. 基础 PoW 验证

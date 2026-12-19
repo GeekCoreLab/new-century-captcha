@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta property="og:title" content="验证实验室 · New Century Captcha">
+  <meta property="og:description" content="用 Quarkus 在浏览器测试 8 种验证模式。">
+  <meta name="description" content="在本地调整新世纪验证码参数，体验滑块、签名程序、代码抄写与工作量证明，查看 Quarkus 服务端的验证结果。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%231954dc' d='M18 0 35 6v12q0 13-17 22Q1 31 1 18V6Z'/%3E%3C/svg%3E">
+  <title>验证实验室 · New Century Captcha</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">跳到验证区</a>
+<header><div class="wrap row">
+  <div class="brand"><svg viewBox="0 0 36 40" width="30" aria-hidden="true"><path fill="#1954dc" d="M18 0 35 6v12q0 13-17 22Q1 31 1 18V6Z"/><path d="m10 19 5 5L26 13" stroke="white" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>New Century Captcha <span class="version">v0.2.0</span></div>
+  <a href="https://github.com/GeekCoreLab/new-century-captcha/tree/main/examples/quarkus" target="_blank" rel="noopener">示例源码 ↗</a>
+</div></header>
+<main id="main" class="wrap" data-enter>
+  <div class="row title"><h1>验证实验室</h1><span id="service">连接 Quarkus…</span></div>
+  <div class="layout">
+    <form id="settings" class="card">
+      <div class="row bar"><h2>验证参数</h2><button class="link" id="expand" type="button" aria-expanded="true" aria-controls="controls">收起参数</button><button type="reset" class="link">恢复默认</button></div>
+      <fieldset id="controls">
+        <label>验证模式<select id="mode">
+          <option value="human-verification">人机识别与程序授权</option>
+          <option value="adaptive">自适应路由</option>
+          <option value="svg-slider">滑动拼图</option>
+          <option value="svg-rotate">旋转对齐</option>
+          <option value="svg-math">算术验证码</option>
+          <option value="coding">代码抄写 + 批量 PoW</option>
+          <option value="pow">单题 PoW</option>
+          <option value="batch-pow">批量 PoW</option>
+        </select></label>
+        <div class="pair">
+          <label>业务场景<select id="scope"><option value="export">导出 · export</option><option value="login">登录 · login</option><option value="register">注册 · register</option></select></label>
+          <label>有效期（秒）<input id="ttl" type="number" min="60" max="600" value="180" required></label>
+        </div>
+        <div class="range" data-modes="human-verification adaptive svg-math svg-slider svg-rotate pow batch-pow">
+          <div class="row"><label for="difficulty"><span id="difficultyText">难度等级</span></label><output for="difficulty"></output></div>
+          <input type="range" id="difficulty" min="1" max="5" value="2">
+        </div>
+        <div class="range" data-modes="human-verification adaptive"><div class="row"><label for="risk">模拟风险分</label><output for="risk"></output></div>
+          <input type="range" id="risk" min="0" max="100" value="20"></div>
+        <div class="range" data-modes="human-verification"><div class="row"><label for="threshold">二次验证阈值</label><output for="threshold"></output></div>
+          <input type="range" id="threshold" min="0" max="100" value="70"></div>
+        <label data-modes="human-verification" class="row toggle">允许已认证程序<input id="allowAutomation" type="checkbox" role="switch"></label>
+        <div class="range" data-modes="svg-slider svg-rotate"><div class="row"><label for="tolerance"><span id="toleranceText">位置容差</span></label><output for="tolerance"></output></div>
+          <input id="tolerance" type="range" min="3" max="20" value="5"></div>
+        <label data-modes="svg-slider" class="row toggle">检查拖动轨迹<input id="trajectory" type="checkbox" role="switch" checked></label>
+        <div class="range" data-modes="batch-pow"><div class="row"><label for="count">子题数量</label><output for="count"></output></div>
+          <input id="count" type="range" min="2" max="12" value="4"></div>
+        <label data-modes="coding">编程语言<select id="language"><option value="">随机语言</option></select></label>
+        <div id="note"></div>
+        <button class="primary" id="generate">应用参数并出题</button>
+      </fieldset>
+    </form>
+    <div class="right" id="testArea">
+      <section class="card">
+        <div class="row bar"><h2>验证挑战</h2><button id="refresh" class="link">换一题 ↻</button></div>
+        <div class="challenge">
+          <div class="row info"><code id="provider">—</code><span id="time"></span></div>
+          <div id="tabs" hidden><button id="human">手动验证</button><button id="agent">签名程序</button></div>
+          <form id="attempt">
+            <p id="prompt">正在加载验证题目…</p>
+            <div id="board"></div>
+            <button id="submit" class="primary" disabled>提交验证</button>
+          </form>
+        </div>
+      </section>
+      <section class="card result" aria-live="polite">
+        <div class="row"><h2>服务端结果</h2><span id="status">等待提交</span></div>
+        <p id="message">提交后可查看判定、原因和请求耗时。</p>
+        <div id="facts"></div>
+        <details id="details" hidden><summary>查看 JSON 响应</summary><pre id="json"></pre></details>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="wrap row"><span>仅供本地测试 · 每道题只能提交一次</span><span>Quarkus / Java 21</span></footer>
+</body>
+</html>
