@@ -1,5 +1,6 @@
 package com.biliwind.captcha.adaptive;
 
+import com.biliwind.captcha.coding.CodingCaptchaProvider;
 import com.biliwind.captcha.core.CaptchaContextKeys;
 import com.biliwind.captcha.pow.BatchPowCaptchaProvider;
 import com.biliwind.captcha.pow.PowCaptchaProvider;
@@ -123,6 +124,10 @@ public final class AdaptiveCaptchaProvider implements CaptchaProvider {
         }
         if (challengeId.startsWith(TurnstileCaptchaProvider.TOKEN_PREFIX + ".")) {
             return TurnstileCaptchaProvider.PROVIDER_ID;
+        }
+        if (challengeId.startsWith(CodingCaptchaProvider.TOKEN_PREFIX + ".")
+                || challengeId.startsWith(CodingCaptchaProvider.SECONDARY_POW_TOKEN_PREFIX + ".")) {
+            return CodingCaptchaProvider.PROVIDER_ID;
         }
         return null;
     }

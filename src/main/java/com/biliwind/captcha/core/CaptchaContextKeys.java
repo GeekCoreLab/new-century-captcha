@@ -32,6 +32,21 @@ public final class CaptchaContextKeys {
     /** 自适应验证校验时显式指定的底层提供者 ID（可选，未传时自动识别）。 */
     public static final String TARGET_PROVIDER_ID = "targetProviderId";
 
+    /** Coding 验证签发时可选指定编程语言 ID（如 {@code java}、{@code python}、{@code go}）。 */
+    public static final String CODING_LANGUAGE = "codingLanguage";
+
+    /** Coding 验证下发时间戳（毫秒，客户端收到题目时的本地时间戳，可选，服务端仍以密文内下发时间为准防伪造）。 */
+    public static final String CODING_ISSUED_AT_MS = "issuedAtMs";
+
+    /** Coding 验证首字输入时间戳（毫秒）。 */
+    public static final String CODING_FIRST_INPUT_AT_MS = "firstInputAtMs";
+
+    /** Coding 验证尾字输入时间戳（毫秒）。 */
+    public static final String CODING_LAST_INPUT_AT_MS = "lastInputAtMs";
+
+    /** Coding 验证提交时间戳（毫秒）。 */
+    public static final String CODING_SUBMITTED_AT_MS = "submittedAtMs";
+
     private CaptchaContextKeys() {
     }
 }

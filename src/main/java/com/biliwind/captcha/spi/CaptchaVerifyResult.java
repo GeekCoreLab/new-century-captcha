@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * 人机验证校验结果。
  *
- * <p>对于支持二次校验（如高风险滑块通过后要求独立用户验证）的提供者，
+ * <p>对于支持二次校验（如高风险滑块的独立用户验证或 Coding 模式的多子题 PoW）的提供者，
  * 第一阶段校验通过但仍需二次验证时，{@code valid} 为 {@code false}，
  * {@link #nextChallenge()} 包含需要继续完成的二次挑战，{@link #metadata()} 携带风控分析详情。</p>
  */
