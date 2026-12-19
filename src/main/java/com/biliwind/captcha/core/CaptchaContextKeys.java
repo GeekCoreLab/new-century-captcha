@@ -14,6 +14,12 @@ public final class CaptchaContextKeys {
     /** 会话标识（用于上下文绑定）。 */
     public static final String SESSION_ID = "sessionId";
 
+    /** 服务端确定的具体业务操作标识，包含目标资源或请求摘要。 */
+    public static final String OPERATION_ID = "operationId";
+
+    /** 仅由服务端设置的 com.biliwind.captcha.verification.AutomationPolicy 枚举值。 */
+    public static final String AUTOMATION_POLICY = "automationPolicy";
+
     /** 风控风险分（0~100 的数值，用于自适应验证路由）。 */
     public static final String RISK_SCORE = "riskScore";
 

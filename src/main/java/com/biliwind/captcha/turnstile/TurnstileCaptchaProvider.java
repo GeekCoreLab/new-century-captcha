@@ -7,6 +7,7 @@ import com.biliwind.captcha.spi.CaptchaProvider;
 import com.biliwind.captcha.spi.CaptchaReplayGuard;
 import com.biliwind.captcha.spi.CaptchaVerifyRequest;
 import com.biliwind.captcha.spi.CaptchaVerifyResult;
+import com.biliwind.captcha.verification.UserVerification;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -38,6 +39,7 @@ public final class TurnstileCaptchaProvider implements CaptchaProvider {
     private static final Pattern SUCCESS_PATTERN = Pattern.compile("\"success\"\\s*:\\s*(true|false)");
     private static final Pattern ACTION_PATTERN = Pattern.compile("\"action\"\\s*:\\s*\"([^\"]*)\"");
     private static final Pattern HOSTNAME_PATTERN = Pattern.compile("\"hostname\"\\s*:\\s*\"([^\"]*)\"");
+    private static final Pattern CDATA_PATTERN = Pattern.compile("\"cdata\"\\s*:\\s*\"([^\"]*)\"");
 
     private final TurnstileConfig config;
     private final TurnstileHttpClient httpClient;
@@ -99,6 +101,20 @@ public final class TurnstileCaptchaProvider implements CaptchaProvider {
 
     @Override
     public CaptchaVerifyResult verify(CaptchaVerifyRequest request) {
+        return verify(request, null);
+    }
+
+    /** 二次验证专用，客户端设置 action=human_verification，并将本次 challenge 作为 cData。 */
+    public UserVerification asUserVerification() {
+        if (!hasText(config.expectedHostname())) {
+            throw new IllegalStateException("Turnstile step-up requires an expected hostname");
+        }
+        return (session, scope, operation, challenge, token) -> hasText(challenge)
+                && token != null && token.length() <= 2048
+                && verify(CaptchaVerifyRequest.of(challenge, token, "human_verification"), challenge).valid();
+    }
+
+    private CaptchaVerifyResult verify(CaptchaVerifyRequest request, String expectedData) {
         Objects.requireNonNull(request, "request must not be null");
         if (!hasText(request.response())) {
             return CaptchaVerifyResult.fail("MISSING_TOKEN", "缺少 Turnstile 验证令牌");
@@ -130,6 +146,10 @@ public final class TurnstileCaptchaProvider implements CaptchaProvider {
         }
 
         String action = extractString(ACTION_PATTERN, body);
+        if (expectedData != null && (!expectedData.equals(extractString(CDATA_PATTERN, body))
+                || !request.expectedScope().equals(action))) {
+            return CaptchaVerifyResult.fail("CONTEXT_MISMATCH", "Turnstile 二次验证上下文不匹配");
+        }
         if (hasText(request.expectedScope()) && hasText(action)
                 && !request.expectedScope().trim().equals(action)) {
             return CaptchaVerifyResult.fail("SCOPE_MISMATCH", "Turnstile action 与场景不匹配");

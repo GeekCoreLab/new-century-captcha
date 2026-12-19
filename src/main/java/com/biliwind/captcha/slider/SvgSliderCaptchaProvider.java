@@ -12,7 +12,7 @@ import com.biliwind.captcha.spi.CaptchaVerifyRequest;
 import com.biliwind.captcha.spi.CaptchaVerifyResult;
 
 import java.security.SecureRandom;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +45,7 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
     private final StatelessTokenCodec codec;
     private final TrajectoryAnalyzer trajectoryAnalyzer;
     private final CaptchaReplayGuard replayGuard;
+    private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SvgSliderCaptchaProvider(SvgSliderConfig config) {
@@ -52,6 +53,11 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
     }
 
     public SvgSliderCaptchaProvider(SvgSliderConfig config, CaptchaReplayGuard replayGuard) {
+        this(config, replayGuard, Clock.systemUTC());
+    }
+
+    public SvgSliderCaptchaProvider(SvgSliderConfig config, CaptchaReplayGuard replayGuard, Clock clock) {
+        this.clock = Objects.requireNonNull(clock);
         this.config = Objects.requireNonNull(config, "config must not be null");
         this.codec = new StatelessTokenCodec(config.secret(), config.derivationDomain());
         this.trajectoryAnalyzer = new TrajectoryAnalyzer(config.trajectoryConfig());
@@ -73,7 +79,7 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
         Objects.requireNonNull(request, "request must not be null");
         long nowMillis = request.issuedAtEpochSeconds() != null
                 ? request.issuedAtEpochSeconds() * 1000L
-                : Instant.now().toEpochMilli();
+                : clock.millis();
         long issuedAtSec = nowMillis / 1000L;
         int ttl = clampTtl(request.ttlSeconds() != null ? request.ttlSeconds() : config.defaultTtlSeconds());
         int difficulty = request.difficulty() != null ? Math.max(1, Math.min(5, request.difficulty())) : 2;
@@ -116,6 +122,15 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
 
     @Override
     public CaptchaVerifyResult verify(CaptchaVerifyRequest request) {
+        return verify(request, false);
+    }
+
+    /** 严格模式要求从原点出发的相对坐标轨迹，并核对终点、采样顺序和服务端实际耗时。 */
+    public CaptchaVerifyResult verifyStrict(CaptchaVerifyRequest request) {
+        return verify(request, true);
+    }
+
+    private CaptchaVerifyResult verify(CaptchaVerifyRequest request, boolean strict) {
         Objects.requireNonNull(request, "request must not be null");
         String plain = codec.openEncrypted(TOKEN_PREFIX, request.challengeId(), MAX_TOKEN_LENGTH);
         if (plain == null) {
@@ -150,18 +165,21 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
             }
         }
 
-        long nowMillis = Instant.now().toEpochMilli();
+        long nowMillis = clock.millis();
         long expiresAtSec = (issuedAtMillis / 1000L) + ttl;
         if (issuedAtMillis > nowMillis + config.maxClockSkewSeconds() * 1000L
-                || nowMillis > expiresAtSec * 1000L) {
+                || nowMillis >= expiresAtSec * 1000L) {
             return CaptchaVerifyResult.fail("EXPIRED", "滑块验证已过期，请刷新重试");
         }
         if (config.minSolveMillis() > 0 && (nowMillis - issuedAtMillis) < config.minSolveMillis()) {
             return CaptchaVerifyResult.fail("TOO_FAST", "操作过快，请重试");
         }
 
+        if (strict && (request.response() == null || request.response().length() > 32768)) {
+            return CaptchaVerifyResult.fail("INVALID_RESPONSE", "滑块响应格式无效");
+        }
         SliderSubmission submission = parseSubmission(request.response());
-        if (submission == null) {
+        if (submission == null || !Double.isFinite(submission.x())) {
             return CaptchaVerifyResult.fail("INVALID_RESPONSE", "滑块响应格式无效");
         }
         int effectiveTolerance = Math.max(2, config.tolerancePx() - Math.max(0, difficulty - 3));
@@ -169,11 +187,18 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
             return CaptchaVerifyResult.fail("POSITION_MISMATCH", "拼图位置未对齐，请重试");
         }
 
-        if (config.requireTrajectory() || !submission.track().isEmpty()) {
+        if (strict && !consistentTrack(submission, nowMillis - issuedAtMillis)) {
+            return CaptchaVerifyResult.fail("INCONSISTENT_TRAJECTORY", "轨迹与提交位置或服务端耗时不符");
+        }
+        Map<String, Object> metadata = Map.of();
+        if (strict || config.requireTrajectory() || !submission.track().isEmpty()) {
             TrajectoryAnalysisResult analysis = trajectoryAnalyzer.analyze(submission.track());
             if (!analysis.human()) {
                 return CaptchaVerifyResult.fail("BOT_TRAJECTORY_" + analysis.reasonCode(),
                         "检测到异常滑动轨迹，请重试");
+            }
+            if (strict) {
+                metadata = Map.of("trajectoryScore", analysis.score());
             }
         }
 
@@ -183,7 +208,26 @@ public final class SvgSliderCaptchaProvider implements CaptchaProvider {
                 return CaptchaVerifyResult.fail("REPLAYED", "滑块验证已失效，请刷新重试");
             }
         }
-        return CaptchaVerifyResult.ok(scope.isEmpty() ? null : scope, difficulty, expiresAtSec);
+        return CaptchaVerifyResult.ok(scope.isEmpty() ? null : scope, difficulty, expiresAtSec, metadata);
+    }
+
+    private boolean consistentTrack(SliderSubmission submission, long elapsedMillis) {
+        List<TrajectoryPoint> points = submission.track();
+        if (points.isEmpty() || points.size() > 1024 || points.getFirst().tMillis() != 0
+                || points.getFirst().x() != 0 || points.getFirst().y() != 0
+                || Math.abs(points.getLast().x() - submission.x()) > 1
+                || points.getLast().tMillis() > elapsedMillis) {
+            return false;
+        }
+        long previous = -1;
+        for (TrajectoryPoint point : points) {
+            if (point.tMillis() <= previous || Math.abs(point.x()) > config.width()
+                    || Math.abs(point.y()) > config.height()) {
+                return false;
+            }
+            previous = point.tMillis();
+        }
+        return true;
     }
 
     private SliderSubmission parseSubmission(String raw) {

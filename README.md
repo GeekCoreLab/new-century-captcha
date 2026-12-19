@@ -2,10 +2,13 @@
 
 可插拔的纯 Java 21 人机验证核心库（**零外部运行时依赖**），通过 `CaptchaProvider` 与 `CaptchaInterceptor` SPI 支持自由扩展多种验证器与生命周期节点自定义校验。
 
+需要区分真人与已授权程序时，请使用 [人机验证与自动化授权](docs/human-verification.md)。交互结果表示风险判断，登记程序通过 Ed25519 签名确认身份。服务端默认拒绝自动化，只有本次校验设置 `CaptchaContextKeys.AUTOMATION_POLICY` 为 `AutomationPolicy.ALLOW_VERIFIED` 且登记场景匹配时才放行。参见[可运行示例](examples/VerifiedAutomation.java)。
+
 ## 内置验证器与核心能力
 
 | Provider ID | 实现类 | 特点 |
 | :--- | :--- | :--- |
+| `human-verification` | `HumanVerificationProvider` | 严格滑块轨迹、风险分级、独立二次验证、按场景授权签名程序、强制一次性消费 |
 | `pow` | `PowCaptchaProvider` | 无状态 HMAC-SHA256 单题工作量证明（PoW） |
 | `batch-pow` | `BatchPowCaptchaProvider` | 批量子题 PoW（降低耗时方差、支持进度条与上下文绑定） |
 | `svg-math` | `SvgMathCaptchaProvider` | 纯 SVG 矢量算术验证码（零 AWT/字体依赖、AES-GCM 无状态令牌、最小耗时校验） |

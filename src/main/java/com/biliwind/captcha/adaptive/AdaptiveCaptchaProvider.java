@@ -12,6 +12,7 @@ import com.biliwind.captcha.spi.CaptchaVerifyRequest;
 import com.biliwind.captcha.spi.CaptchaVerifyResult;
 import com.biliwind.captcha.svg.SvgMathCaptchaProvider;
 import com.biliwind.captcha.turnstile.TurnstileCaptchaProvider;
+import com.biliwind.captcha.verification.HumanVerificationProvider;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -101,6 +102,9 @@ public final class AdaptiveCaptchaProvider implements CaptchaProvider {
     }
 
     private static String detectProviderIdByPrefix(String challengeId) {
+        if (challengeId.startsWith(HumanVerificationProvider.TOKEN_PREFIX + ".")) {
+            return HumanVerificationProvider.PROVIDER_ID;
+        }
         if (challengeId.startsWith(BatchPowCaptchaProvider.TOKEN_PREFIX + ".")) {
             return BatchPowCaptchaProvider.PROVIDER_ID;
         }
